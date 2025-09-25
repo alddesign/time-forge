@@ -1,0 +1,36 @@
+<?php
+{namespace}
+use Alddesign\EzMvc\App\Orm\OrmObject;
+use Alddesign\EzMvc\App\Orm\OrmSettings;
+
+/**
+ * Automatically generated with OrmClassGenerator.
+ *
+ * Watch out with DB column types like `number` or `decimal`: 
+ * Although they are compatible with PHPs `float`, that might not be the best choice when high precision is required!
+ */
+class {classname} extends OrmObject
+{
+{properties}
+    public function __construct()
+    {
+        
+    }
+    
+    public static function ormSettings() : OrmSettings
+    {
+        //All public properties of this class
+        $columns = array_keys(get_class_vars(self::class));
+
+        //Make sure this is correct
+        $pkColumns = [{pkColumns}];
+
+        //Replace $pdo with your actual PDO object
+        return new OrmSettings($pdo, '{table}', $columns, $pkColumns);
+    }
+
+    public function ormEvents()
+    {
+        //Register your event handlers here       
+    }
+}

@@ -1,0 +1,196 @@
+<?php
+declare(strict_types = 1);
+namespace Alddesign\EzMvc\System;
+
+use Alddesign\EzMvc\App\App;
+
+/**
+ * Routing requests. 
+ * 
+ * The URL pattern is http://<base-url>/[<controller>]/[<action>]/[<id>]/[<param 1>]/[<param 2>]/[<param n>]
+ */
+abstract class Router
+{
+    /** @var RoutingData Data of the request (after routing) */
+    public static $data = null;
+    
+    /** @var RoutingData Data of the original request */
+    public static $originalData = null;
+    /** @var Route The route that was applied to this request */
+    public static $appliedRoute = null;
+    
+    /** @var Route[] */
+    private static $routes = [];
+    private static $fired = false;
+
+    private static $requestUrl = '';
+
+    private const CONTROLLER_NAMESPACE = 'Alddesign\\EzMvc\\App\\Controllers\\';
+
+
+    /**
+     * Resolves the request url and call the corrsponding Controller Action.
+     * 
+     * @return void
+     */
+    public static function routeRequest()
+    {
+        if(self::$fired)
+        {
+            return;
+        }
+        self::$fired = true;
+        
+        self::$requestUrl = self::buildRequestUrl();
+        self::$data = self::resolveRequestUrl();
+        self::$originalData = clone self::$data;
+
+        self::enforceBaseUrl();
+
+        App::onRequest();
+        self::checkRoutes();
+        App::onBeforeValidate();
+        self::validateRequest();
+        App::onAfterValidate();
+
+        $result = self::callControllerAction();
+        App::onAfterRequest($result);
+
+        echo strval($result);
+    }
+
+    public static function addRoute(Route $route)
+    {
+
+        self::$routes[] = $route;
+    }
+
+    private static function checkRoutes()
+    {
+        foreach(self::$routes as $route)
+        {
+            if($route->applies(self::$data->path))
+            {
+                self::$appliedRoute = $route;
+                self::$data = self::resolveRequestUrl($route->to);
+                return;
+            }
+        }
+    }
+
+    private static function validateRequest()
+    {
+        $controllerClass = self::CONTROLLER_NAMESPACE . self::$data->controller;
+
+        //Controller class exists, first call class_exists() to trigger autoload
+        //Then check the declared classes again, to ensure case sensitivity
+        if(!class_exists($controllerClass, true) || !in_array($controllerClass, get_declared_classes(), true))
+        {
+            self::returnError(404, 'Not Found', sprintf('The requested URL "%s" was not found.', $_SERVER['REQUEST_URI']));
+        }
+
+        //Class is a controller
+        if(!is_subclass_of($controllerClass, __NAMESPACE__ . '\\Controller'))
+        {
+            self::returnError(500, 'Invalid Controller', sprintf('Class "%s" is not a valid controller.', self::$data->controller));
+        }
+
+        //Action (method) exists
+        if(!in_array(self::$data->action, get_class_methods($controllerClass), true))
+        {
+            self::returnError(500, 'Invalid Action', sprintf('Action "%s" not found in controller class "%s".', self::$data->action, self::$data->controller));
+        }
+    }
+
+    private static function callControllerAction()
+    {
+        //onRequest
+        $result = call_user_func([self::CONTROLLER_NAMESPACE . self::$data->controller, 'onRequest'], self::$data->action,  self::$data->id, self::$data->params);
+        if($result === false)
+        {
+            return;
+        }
+
+        //call to controller action method
+        $result = call_user_func([self::CONTROLLER_NAMESPACE . self::$data->controller, self::$data->action], self::$data->id, self::$data->params); //Redirect to controller action
+        return $result;
+    }
+
+    /**
+     * Splits request url into $action, $id and $params.
+     * 
+     * @return RoutingData
+     */
+    public static function resolveRequestUrl()
+    {
+        $data = new RoutingData();
+
+        //Prepare request url   
+        $reqPath = self::extractUrlPath(self::$requestUrl);
+        $data->requestPath = $reqPath;
+
+        //Base Url:
+        $basePath = Helper::removeTrailingSlash(self::extractUrlPath(EZ_BASE_URL));
+
+        //Strip base url path from request url path:
+        if($reqPath === $basePath || $reqPath === $basePath . '/')
+        {
+            $path = '/';
+        }
+        else
+        {
+            $path = str_starts_with($reqPath, $basePath . '/') ? '/' . mb_substr($reqPath, mb_strlen($basePath . '/')) : $reqPath;
+        }
+        $data->path = $path;
+
+        //Default URL
+        $path = $path === '/' ? Helper::addStartingSlash(EZ_DEFAULT_URL) : $path;
+
+        //Split path into Controller, Action and params
+        $pathParts = explode('/', $path);
+        $data->controller = ($pathParts[1] ?? '') !== '' ? $pathParts[1] : '';
+        $data->action = ($pathParts[2] ?? '') !== '' ? $pathParts[2] : '';
+        $data->id = $pathParts[3] ?? '';
+        $data->params = isset($pathParts[4]) ? array_slice($pathParts, 4) : [];
+
+        return $data;
+    }
+
+    private static function extractUrlPath(string $url)
+    {
+        $parts = parse_url($url);
+        return $parts !== FALSE ? ($parts['path'] ?? '/') : '/';
+    }
+
+    /** 
+     * Checks if the Request URL starts with `EZ_BASE_URL`.
+     * If not the case, a redirect to `EZ_BASE_URL` will happen.
+     * Can disabled by setting `EZ_ENFORCE_BASE_URL` to false.
+     */
+    private static function enforceBaseUrl()
+    {
+        if(EZ_ENFORCE_BASE_URL && !str_starts_with(Helper::addTrailingSlash(self::$requestUrl), Helper::addTrailingSlash(EZ_BASE_URL)))
+        {
+            Helper::redirect(EZ_BASE_URL, true);
+        }
+    }
+
+    /**
+     * Calls NotFound.html.php with specified http response code, title and message and end the request.
+     */
+    private static function returnError(int $httpResponseCode, string $title, string $message) 
+    {
+        http_response_code($httpResponseCode);
+        require(__DIR__ . '/NotFound.html.php');
+        die;
+    }
+
+    private static function buildRequestUrl()
+    {
+        return sprintf('%s://%s%s', 
+            $_SERVER['REQUEST_SCHEME'], 
+            $_SERVER['HTTP_HOST'], 
+            Helper::addStartingSlash(urldecode($_SERVER['REQUEST_URI']))
+        );
+    }
+}
