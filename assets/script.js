@@ -1,24 +1,27 @@
-$(document).ready(function()
+jQuery(function()
 {
     let $mainnav = $('#mainnav');
-    let $typeRadio = $('form input[name="type"]');
 
     $('#nav-toggle').on('click', function()
     {
         $mainnav.toggleClass('max');
     });
 
-    $typeRadio.on('change', function()
+    $('input[data-hide]').each(function()
     {
-        let type = $typeRadio.filter(':checked').val();
-        $('form .show-type').hide();
-        $(`form .type-${type}`).show();
+        $($(this).attr('data-hide')).addClass('hidden');
     });
-
-    $('input.toggle').on('change', function()
+    $('input[data-show]:checked').each(function()
     {
-        let toggles = $(this).attr('data-toggles');
-        $(toggles).toggleClass('d-none');
-
+        $($(this).attr('data-show')).removeClass('hidden');
+    });
+    $('input[data-show]').on('change', function()
+    {
+        let e = $(this);
+        let is = e.is(':checked');
+        
+        $(e.attr('data-hide')).addClass('hidden');
+        if(is) 
+            $(e.attr('data-show')).removeClass('hidden');
     });
 });

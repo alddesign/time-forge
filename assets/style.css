@@ -58,24 +58,9 @@ table tbody > tr:nth-child(2n+1)
     background-color: var(--inverse-on-surface);
 }
 
-form .show-type
-{
-    display: none;
-}
-
-.d-none
+.hidden
 {
     display: none !important;
-}
-
-.fg1
-{
-    flex-grow: 1 !important;
-}
-
-.field:has(.helper)
-{
-    
 }
 
 .field .helper

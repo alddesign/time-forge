@@ -2,6 +2,7 @@
 declare(strict_types = 1);
 namespace Alddesign\EzMvc\App\Controllers;
 
+use Alddesign\EzMvc\App\CronRunner;
 use Alddesign\EzMvc\App\Job;
 use Alddesign\EzMvc\App\Orm\OrmClassGenertor;
 use Alddesign\EzMvc\System\Controller;
@@ -9,6 +10,28 @@ use Alddesign\EzMvc\System\View;
 
 abstract class Cron extends Controller
 {
+    
+    public static function u()
+    {
+        /** @var Job */
+        $job = Job::ormNew([5]);
+        /** @var Job */
+        $job2 = Job::ormNew([5]);
+        $job2->updateExecNext();
+
+        return;
+    }
+
+    public static function start()
+    {
+        if(!in_array($_SERVER['REMOTE_ADDR'] ?? '', ALLOW_START_FROM, true))
+        {
+            return;
+        }
+
+        CronRunner::start();
+    }
+
     public static function dashboard()
     {
         $data = 
@@ -37,7 +60,27 @@ abstract class Cron extends Controller
         $data = 
         [
             'title' => 'New CRON Job',
+            'id' => 0,
+            'job' => new Job()
         ];
-        View::createRoot('New', $data)->render();
+        View::createRoot('NewEdit', $data)->render();
+    }
+
+    public static function edit($id)
+    {
+        /** @var Job $job */
+        $job = Job::ormNew([intval($id)]);
+        if(!$job)
+        {
+            return;
+        }
+
+        $data = 
+        [
+            'title' => sprintf('Edit "%s"', $job->name),
+            'id' => $job->id,
+            'job' => $job
+        ];
+        View::createRoot('NewEdit', $data)->render();
     }
 }

@@ -14,7 +14,8 @@ use Alddesign\EzMvc\System\View;
         <thead>
             <tr>
                 <th>Name</th>
-                <th>Exec Intval</th>
+                <th>Execution Intval</th>
+                <th>Next Exection</th>
                 <th></th>
             </tr>
         </thead>
@@ -22,17 +23,18 @@ use Alddesign\EzMvc\System\View;
             <?php foreach($jobs as $job): ?>
                 <tr>
                     <td><?= h($job->name) ?></td>
-                    <td><?= $job->getIntervalText() ?></td>
+                    <td><?= h($job->getIntervalText()) ?></td>
+                    <td><?= h($job->execNextLoc) ?></td>
                     <td>
-                        <button class="edit-job small-round" data-id="<?= $job->id ?>">
+                        <a class="button small-round" href="<?= u('Cron/edit/' . $job->id) ?>">
                             <i>edit</i>
                             <span>Edit</span>
-                        </button>
+                        </a>
                         <button class="delte-job square border error-border error-text" data-id="<?= $job->id ?>">
                             <i>delete</i>
                             <span>Delete</span>
                         </button>
-                        <a class="button border square" href="<?= u('Cron/history/' . $job->id) ?>" target="_blank">
+                        <a class="button border square" href="<?= u('Cron/history/' . $job->id) ?>">
                             <i>history</i>
                             <span>History</span>
                         </a>

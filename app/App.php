@@ -35,11 +35,11 @@ abstract class App implements IEzMvcApp
     public static function onAfterValidate()
     {
         /** Shorthand for htmlspecialchars() */
-        function h($v){ return htmlspecialchars($v); }
+        function h($v){ return htmlspecialchars(strval($v)); }
         /** Shorthand for Helper::url() */
-        function u($v){ return Helper::url($v); }
+        function u($v){ return Helper::url(strval($v)); }
         /** Shorthand for htmlspecialchars(Helper::url()) */
-        function hu($v) { return htmlspecialchars(Helper::url($v)); }
+        function hu($v) { return htmlspecialchars(Helper::url(strval($v))); }
     }
 
     public static function onAfterRequest(&$result)
